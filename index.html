@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Weekly Muscle Balance Tracker</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.24.7/babel.min.js"></script>
+
+  <style>
+    :root {
+      --coral: #F96167;
+      --navy: #2F3C7E;
+      --teal: #3A9E8E;
+      --gray: #8A8A9E;
+      --charcoal: #26263A;
+      --bg: #FAFAF7;
+      --card: #FFFFFF;
+      --border: #E8E4DC;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, "Segoe UI", Calibri, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--charcoal);
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 32px 20px 60px; }
+    h1 { font-family: Cambria, Georgia, serif; font-size: 32px; margin: 0; }
+    .sub { color: #4A4A5E; margin: 6px 0 0; }
+    .accent { width: 54px; height: 4px; background: var(--coral); margin: 14px 0 26px; border-radius: 2px; }
+
+    h2 { font-family: Cambria, Georgia, serif; font-size: 20px; margin: 0 0 14px; }
+    section { margin-bottom: 34px; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+
+    .reminder {
+      background: #FFF1F1; border: 1px solid #F7C9CB; border-left: 5px solid var(--coral);
+      border-radius: 10px; padding: 14px 18px; margin-bottom: 28px;
+    }
+    .reminder strong { color: var(--coral); }
+    .reminder ul { margin: 8px 0 0; padding-left: 20px; }
+    .allgood { background: #EEF8F5; border: 1px solid #C7E6DF; border-left: 5px solid var(--teal); }
+    .error { background: #FFF1F1; border: 1px solid #F7C9CB; color: #B33A3F; padding: 12px 16px; border-radius: 10px; margin-bottom: 20px; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-top: 5px solid var(--gray); border-radius: 12px; padding: 16px; }
+    .card.needs { border-top-color: var(--coral); }
+    .card.recovering { border-top-color: var(--navy); }
+    .card.ok { border-top-color: var(--teal); }
+    .card .name { font-weight: 700; text-transform: capitalize; font-size: 16px; }
+    .card .days { font-size: 26px; font-family: Cambria, Georgia, serif; margin: 8px 0 6px; }
+    .chip { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; color: #fff; background: var(--gray); }
+    .chip.needs { background: var(--coral); }
+    .chip.recovering { background: var(--navy); }
+    .chip.ok { background: var(--teal); }
+
+    .bars .row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .bars .label { width: 90px; text-transform: capitalize; font-size: 14px; }
+    .bars .track { flex: 1; background: #F0EEE8; border-radius: 6px; height: 16px; overflow: hidden; }
+    .bars .fill { height: 100%; background: var(--navy); border-radius: 6px; min-width: 0; transition: width 0.3s; }
+    .bars .count { width: 28px; text-align: right; font-size: 14px; color: #4A4A5E; }
+    .note { color: #6A6A80; font-size: 13px; margin: 12px 0 0; }
+
+    form label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+    input[type="date"], input[type="text"] {
+      font: inherit; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; width: 100%; max-width: 340px;
+    }
+    .field { margin-bottom: 18px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      font: inherit; text-transform: capitalize; padding: 8px 16px; border-radius: 999px; cursor: pointer;
+      border: 1px solid var(--border); background: #fff; color: var(--charcoal);
+    }
+    .pill.on { background: var(--coral); border-color: var(--coral); color: #fff; font-weight: 600; }
+    button.primary {
+      font: inherit; font-weight: 700; padding: 11px 24px; border: none; border-radius: 10px;
+      background: var(--navy); color: #fff; cursor: pointer;
+    }
+    button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .msg { margin-left: 14px; font-size: 14px; }
+    .msg.ok { color: var(--teal); }
+    .msg.bad { color: #B33A3F; }
+
+    .session { padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .session:last-child { border-bottom: none; }
+    .session .date { font-weight: 700; margin-right: 10px; }
+    .tag { display: inline-block; text-transform: capitalize; font-size: 12px; background: #EEF0FA; color: var(--navy); border-radius: 999px; padding: 3px 10px; margin: 2px 6px 2px 0; }
+    .empty { color: #6A6A80; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const USER_ID = 1;
+    const MUSCLES = ["chest", "back", "shoulders", "biceps", "triceps", "legs", "core"];
+
+    // Today's date as YYYY-MM-DD in the user's local time zone
+    const todayStr = () => new Date().toLocaleDateString("en-CA");
+
+    function daysAgoText(n) {
+      if (n === null) return "Never trained";
+      if (n === 0) return "Today";
+      if (n === 1) return "1 day ago";
+      return n + " days ago";
+    }
+
+    function statusClass(status) {
+      if (status === "needs attention") return "needs";
+      if (status === "recovering") return "recovering";
+      if (status === "ok") return "ok";
+      return "";
+    }
+
+    function Reminders({ cards }) {
+      const behind = cards
+        .filter((c) => c.status === "needs attention" || c.status === "never trained")
+        .sort((a, b) => (b.days_since ?? 999) - (a.days_since ?? 999));
+
+      if (behind.length === 0) {
+        return (
+          <div className="reminder allgood">
+            <strong style={{ color: "var(--teal)" }}>Nice balance.</strong> No muscle group has gone untrained for 6+ days.
+          </div>
+        );
+      }
+      return (
+        <div className="reminder">
+          <strong>Time to train:</strong> these muscle groups need attention
+          <ul>
+            {behind.map((c) => (
+              <li key={c.muscle_group}>
+                <b style={{ textTransform: "capitalize" }}>{c.muscle_group}</b>
+                {c.days_since === null ? " has never been logged" : ` hasn't been trained in ${c.days_since} days`}
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    }
+
+    function StatusGrid({ cards }) {
+      return (
+        <div className="grid">
+          {cards.map((c) => (
+            <div key={c.muscle_group} className={"card " + statusClass(c.status)}>
+              <div className="name">{c.muscle_group}</div>
+              <div className="days">{daysAgoText(c.days_since)}</div>
+              <span className={"chip " + statusClass(c.status)}>{c.status}</span>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    function WeeklyBalance({ sessions }) {
+      // Count how many times each muscle group was trained in the last 7 days
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - 6);
+      const cutoffStr = cutoff.toLocaleDateString("en-CA");
+
+      const counts = {};
+      MUSCLES.forEach((m) => (counts[m] = 0));
+      sessions
+        .filter((s) => s.date >= cutoffStr)
+        .forEach((s) => s.muscle_groups.forEach((m) => { if (m in counts) counts[m] += 1; }));
+
+      const max = Math.max(1, ...Object.values(counts));
+
+      return (
+        <div className="panel bars">
+          {MUSCLES.map((m) => (
+            <div className="row" key={m}>
+              <div className="label">{m}</div>
+              <div className="track">
+                <div className="fill" style={{ width: (counts[m] / max) * 100 + "%" }} />
+              </div>
+              <div className="count">{counts[m]}</div>
+            </div>
+          ))}
+          <p className="note">Sessions per muscle group over the last 7 days.</p>
+        </div>
+      );
+    }
+
+    function LogForm({ onSaved }) {
+      const [date, setDate] = useState(todayStr());
+      const [selected, setSelected] = useState([]);
+      const [notes, setNotes] = useState("");
+      const [saving, setSaving] = useState(false);
+      const [message, setMessage] = useState(null);
+
+      function toggle(m) {
+        setSelected((prev) => (prev.includes(m) ? prev.filter((x) => x !== m) : [...prev, m]));
+      }
+
+      async function submit(e) {
+        e.preventDefault();
+        setSaving(true);
+        setMessage(null);
+        try {
+          const res = await fetch("/api/sessions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ user_id: USER_ID, date, notes, muscle_groups: selected }),
+          });
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            throw new Error(data.error || "Could not save workout");
+          }
+          setSelected([]);
+          setNotes("");
+          setMessage({ ok: true, text: "Workout logged!" });
+          onSaved();
+        } catch (err) {
+          setMessage({ ok: false, text: err.message });
+        }
+        setSaving(false);
+      }
+
+      return (
+        <form className="panel" onSubmit={submit}>
+          <div className="field">
+            <label>Date</label>
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </div>
+          <div className="field">
+            <label>Muscle groups trained</label>
+            <div className="pills">
+              {MUSCLES.map((m) => (
+                <button
+                  type="button"
+                  key={m}
+                  className={"pill" + (selected.includes(m) ? " on" : "")}
+                  onClick={() => toggle(m)}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="field">
+            <label>Notes (optional)</label>
+            <input type="text" value={notes} placeholder="Push day, felt strong" onChange={(e) => setNotes(e.target.value)} />
+          </div>
+          <button className="primary" type="submit" disabled={saving || selected.length === 0 || !date}>
+            {saving ? "Saving..." : "Log workout"}
+          </button>
+          {message && <span className={"msg " + (message.ok ? "ok" : "bad")}>{message.text}</span>}
+        </form>
+      );
+    }
+
+    function RecentSessions({ sessions }) {
+      if (sessions.length === 0) return <div className="panel empty">No workouts logged yet.</div>;
+      return (
+        <div className="panel">
+          {sessions.slice(0, 6).map((s) => (
+            <div className="session" key={s.id}>
+              <span className="date">{s.date}</span>
+              {s.muscle_groups.map((m) => <span className="tag" key={m}>{m}</span>)}
+              {s.notes && <div className="note" style={{ margin: "4px 0 0" }}>{s.notes}</div>}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    function App() {
+      const [gaps, setGaps] = useState([]);
+      const [sessions, setSessions] = useState([]);
+      const [error, setError] = useState("");
+
+      async function load() {
+        try {
+          const [g, s] = await Promise.all([
+            fetch("/api/gaps/" + USER_ID).then((r) => r.json()),
+            fetch("/api/sessions/" + USER_ID).then((r) => r.json()),
+          ]);
+          setGaps(g);
+          setSessions(s);
+          setError("");
+        } catch (e) {
+          setError("Could not reach the server. Make sure node server.js is running.");
+        }
+      }
+
+      useEffect(() => { load(); }, []);
+
+      // Merge the API results with the full muscle list so never-trained groups still show up
+      const byGroup = Object.fromEntries(gaps.map((g) => [g.muscle_group, g]));
+      const cards = MUSCLES.map(
+        (m) => byGroup[m] || { muscle_group: m, days_since: null, last_trained: null, status: "never trained" }
+      );
+
+      return (
+        <div className="wrap">
+          <h1>Weekly Muscle Balance Tracker</h1>
+          <p className="sub">Log what you trained. See what you've been neglecting.</p>
+          <div className="accent" />
+
+          {error && <div className="error">{error}</div>}
+
+          <Reminders cards={cards} />
+
+          <section>
+            <h2>Muscle group status</h2>
+            <StatusGrid cards={cards} />
+          </section>
+
+          <section>
+            <h2>Weekly balance</h2>
+            <WeeklyBalance sessions={sessions} />
+          </section>
+
+          <section>
+            <h2>Log a workout</h2>
+            <LogForm onSaved={load} />
+          </section>
+
+          <section>
+            <h2>Recent workouts</h2>
+            <RecentSessions sessions={sessions} />
+          </section>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
