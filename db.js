@@ -1,7 +1,9 @@
 const Database = require("better-sqlite3");
-const db = new Database("gym.db");
+const config = require("./config");
 
-// Schema
+const db = new Database(config.DB_PATH);
+
+// --- 1. Schema ---
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -15,7 +17,7 @@ db.exec(`
     user_id INTEGER NOT NULL,
     date TEXT NOT NULL,
     notes TEXT,
-    FOREIGN KEY (user_id) REFERENCES users(id)
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
 
   CREATE TABLE IF NOT EXISTS session_muscle_groups (
@@ -23,14 +25,22 @@ db.exec(`
     session_id INTEGER NOT NULL,
     muscle_group TEXT NOT NULL,
     exercises TEXT,
-    FOREIGN KEY (session_id) REFERENCES workout_sessions(id)
+    FOREIGN KEY (session_id) REFERENCES workout_sessions(id) ON DELETE CASCADE
   );
+
+  -- Speed up the lookups the app does most: a user's sessions by date,
+  -- and the muscle groups belonging to a session
+  CREATE INDEX IF NOT EXISTS idx_sessions_user_date
+    ON workout_sessions(user_id, date);
+  CREATE INDEX IF NOT EXISTS idx_muscle_groups_session
+    ON session_muscle_groups(session_id);
 `);
 
-// Seed data (only runs if the table is empty) 
-const userCount = db.prepare("SELECT COUNT(*) AS c FROM users").get().c;
+// --- 2. Seed data (only runs when the database has no users yet) ---
+function seedIfEmpty() {
+  const userCount = db.prepare("SELECT COUNT(*) AS c FROM users").get().c;
+  if (userCount > 0) return;
 
-if (userCount === 0) {
   const insertUser = db.prepare("INSERT INTO users (name, email) VALUES (?, ?)");
   const userId = insertUser.run("Test User", "test@example.com").lastInsertRowid;
 
@@ -59,13 +69,20 @@ if (userCount === 0) {
       insertMuscleGroup.run(sessionId, m, JSON.stringify([]));
     });
   });
-
-  console.log("Seed data inserted.");
-} else {
-  console.log("Users already exist — skipping seed.");
 }
 
-// Core query: days since each muscle group was last trained
+seedIfEmpty();
+
+// --- 3. Core logic ---
+
+// Turns "days since last trained" into a status label
+function getStatus(daysSince) {
+  if (daysSince < config.RECOVERING_UNDER_DAYS) return "recovering";
+  if (daysSince >= config.NEEDS_ATTENTION_AT_DAYS) return "needs attention";
+  return "ok";
+}
+
+// Days since each muscle group was last trained, plus its status
 function getMuscleGroupGaps(userId) {
   const rows = db
     .prepare(
@@ -90,14 +107,9 @@ function getMuscleGroupGaps(userId) {
       muscle_group: row.muscle_group,
       last_trained: row.last_trained,
       days_since: daysSince,
-      status: daysSince < 2 ? "recovering" : daysSince >= 6 ? "needs attention" : "ok",
+      status: getStatus(daysSince),
     };
   });
 }
 
-//  test run
-const gaps = getMuscleGroupGaps(1);
-console.log("Muscle group gaps for user 1:");
-console.table(gaps);
-
-module.exports = { db, getMuscleGroupGaps };
+module.exports = { db, getMuscleGroupGaps, getStatus };

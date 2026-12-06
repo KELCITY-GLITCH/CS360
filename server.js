@@ -1,5 +1,6 @@
 const express = require("express");
 const path = require("path");
+const config = require("./config");
 const { db, getMuscleGroupGaps } = require("./db");
 
 const app = express();
@@ -16,7 +17,7 @@ app.get("/api/gaps/:userId", (req, res) => {
   res.json(gaps);
 });
 
-// GET /api/sessions/1  ->  recent workouts with muscle groups
+// GET /api/sessions/1  ->  recent workouts with their muscle groups
 app.get("/api/sessions/:userId", (req, res) => {
   const sessions = db
     .prepare(
@@ -69,9 +70,8 @@ app.post("/api/sessions", (req, res) => {
   res.status(201).json({ id: sessionId, user_id, date, notes, muscle_groups });
 });
 
-const PORT = 3000;
-app.listen(PORT, () => {
-  console.log(`Server running at http://localhost:${PORT}`);
+app.listen(config.PORT, () => {
+  console.log(`Server running at http://localhost:${config.PORT}`);
 });
 
 
