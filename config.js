@@ -17,6 +17,6 @@ module.exports = {
 
     // Status thresholds, measured indays since a muscle group was last trained
     RECOVERING_UNDER_DAYS: 2,
-    NEEDS_ATTENTION_ATDAYS: 6,
+    NEEDS_ATTENTION_AT_DAYS: 6,
 };
 
